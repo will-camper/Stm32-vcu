@@ -113,15 +113,23 @@
 #define MSG_IN_BOTH_BUFFERS 0x03
 
 typedef union {
+  /* These must be 1-bit fields, like every other union in this header. As
+   * plain bools the struct is 8 bytes, the union overlays only RX0IF, and
+   * MCP2515_Read_Status() -- which writes ctrl_status, one byte -- leaves
+   * every TX flag reading a constant zero. CANSPI_Transmit() then believes
+   * TXB0 is always free, so it uses that buffer for every frame and never
+   * touches TXB1 or TXB2. Two frames sent back to back lose the second: it is
+   * loaded while TXREQ is still set, which the device ignores, and the call
+   * still reports success. Bit order follows the READ STATUS byte. */
   struct {
-    bool RX0IF;
-    bool RX1IF;
-    bool TXB0REQ;
-    bool TX0IF;
-    bool TXB1REQ;
-    bool TX1IF;
-    bool TXB2REQ;
-    bool TX2IF;
+    unsigned RX0IF : 1;
+    unsigned RX1IF : 1;
+    unsigned TXB0REQ : 1;
+    unsigned TX0IF : 1;
+    unsigned TXB1REQ : 1;
+    unsigned TX1IF : 1;
+    unsigned TXB2REQ : 1;
+    unsigned TX2IF : 1;
   } ctrl;
   uint8_t ctrl_status;
 } ctrl_status_t;
