@@ -51,6 +51,11 @@ void CANSPI_Sleep(void);
 void CANSPI_ENRx_IRQ(void);
 void CANSPI_CLR_IRQ(void);
 uint8_t CANSPI_Transmit(uCAN_MSG *tempCanMsg);
+/** Frames whose id did not reach the transmit buffer on the first load, and so
+ *  were loaded a second time. Published as Can3TxBadId. */
+extern volatile uint32_t canspiTxBadId;
+/** Every RequestToSend issued on CAN3; published as Can3TxRts. */
+extern volatile uint32_t canspiTxRts;
 uint8_t CANSPI_receive(uCAN_MSG *tempCanMsg);
 uint8_t CANSPI_messagesInBuffer(void);
 uint8_t CANSPI_isBussOff(void);
