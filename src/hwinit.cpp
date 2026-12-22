@@ -76,9 +76,30 @@ void clock_setup(void) {
 void spi2_setup() // spi 2 used for CAN3
 {
 
+  /* SPI2 is on APB1 at 36 MHz and carries only the MCP25625, which is rated to
+   * 10 MHz, so DIV_32 was costing a factor of four for nothing: a receive took
+   * about 121 us and a transmit 150-200 us, and on a busy bus that is most of
+   * the CAN3 driver's CPU time. DIV_8 gives 4.5 MHz, which keeps ample margin
+   * for the V1a layout where DIV_4 at 9 MHz would leave none. */
   spi_init_master(
-      SPI2, SPI_CR1_BAUDRATE_FPCLK_DIV_32, SPI_CR1_CPOL_CLK_TO_0_WHEN_IDLE,
+      SPI2, SPI_CR1_BAUDRATE_FPCLK_DIV_8, SPI_CR1_CPOL_CLK_TO_0_WHEN_IDLE,
       SPI_CR1_CPHA_CLK_TRANSITION_1, SPI_CR1_DFF_8BIT, SPI_CR1_MSBFIRST);
+  /* Mode 0, and it must stay mode 0.
+   *
+   * MCP25625 Silicon Errata DS80000774A Issue 2 "Module: SPI Module": holding
+   * CS low for a long time after a command that initiates a CAN message can
+   * leave the transmit request pending and send the message a second time. The
+   * SPI RTS command is affected "while in SPI Mode 11 (Mode 00 is not
+   * affected)", so mode 0 is one of the errata's listed workarounds rather
+   * than a style choice. The other half of it is that the driver asks for a
+   * transmission with the RTS command, never by writing TXREQ directly -- a
+   * byte write to TXREQ hits the same defect "in either SPI mode".
+   *
+   * So: do not raise CPOL/CPHA to mode 3, and do not replace
+   * MCP2515_RequestToSend() with a TXBnCTRL byte write. Either change
+   * reintroduces duplicated frames. See the TXP note in CANSPI_Initialize()
+   * for Issue 1, which is the one that bit us.
+   */
   spi_set_standard_mode(SPI2, 0); // set mode 0
 
   spi_enable_software_slave_management(SPI2);
